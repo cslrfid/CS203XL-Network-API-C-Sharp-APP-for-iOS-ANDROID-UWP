@@ -1,6 +1,6 @@
-# C# CS710S DotNetStd App
+# C# CS203XL DotNetStd App
 
-CS710S Xamarin C# Bluetooth Demo App and SDK 
+CS203XL Xamarin C# Bluetooth Demo App and SDK 
 
 - .NET Standard 2.0 and MvvmCross 7
 - Support implementations on iOS and Android platform
