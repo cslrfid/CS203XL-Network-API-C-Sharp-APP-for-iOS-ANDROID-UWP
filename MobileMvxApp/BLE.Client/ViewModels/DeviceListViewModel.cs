@@ -1,6 +1,6 @@
 ﻿using Acr.UserDialogs;
 using BLE.Client.Extensions;
-using CSLibrary.NetFinder.CS203XL;
+using CSLibrary.NetFinder;
 using MvvmCross;
 using MvvmCross.Commands;
 using MvvmCross.Navigation;
@@ -25,7 +25,12 @@ namespace BLE.Client.ViewModels
         private readonly ISettings _settings;
         private readonly IMvxNavigationService _navigation;
 
-        CSLibrary.NetFinder.CS203XL.NetFinder netFinder = new CSLibrary.NetFinder.CS203XL.NetFinder();
+        // The unified reader search of the library. It searches the readers of every
+        // interface, so the app does not have to know the discovery broadcast of the
+        // reader family any more.
+        private bool _searchSubscribed = false;
+
+        private bool _isRefreshing = false;
 
         private Guid _previousGuid;
         private CancellationTokenSource _cancellationTokenSource;
@@ -42,7 +47,20 @@ namespace BLE.Client.ViewModels
         public MvxCommand<DeviceListItemViewModel> ConnectDisposeCommand;
 
         public ObservableCollection<DeviceListItemViewModel> Devices { get; set; } = new ObservableCollection<DeviceListItemViewModel>();
-        public bool IsRefreshing => Adapter.IsScanning;
+
+        /// <summary>
+        /// Whether the list of the readers is being refreshed.
+        /// </summary>
+        /// <remarks>
+        /// The reader search of the library runs until it is stopped, so the refresh
+        /// indicator is only shown while the search is restarted.
+        /// </remarks>
+        public bool IsRefreshing
+        {
+            get { return _isRefreshing; }
+            set { _isRefreshing = value; RaisePropertyChanged(); }
+        }
+
         public bool IsStateOn => true;
         public string StateText => "";
         public DeviceListItemViewModel SelectedDevice
@@ -65,6 +83,8 @@ namespace BLE.Client.ViewModels
             {
                 Devices.Clear();
 
+                RFIDReaderFinder.StopSearch();
+
                 _cancellationTokenSource.Cancel();
                 CleanupCancellationToken();
                 RaisePropertyChanged(() => IsRefreshing);
@@ -81,7 +101,14 @@ namespace BLE.Client.ViewModels
             _settings = settings;
             _navigation = navigation;
 
-            netFinder.OnSearchCompleted += new EventHandler<DeviceFinderArgs>(netfinder_OnSearchCompleted);
+            // Hand the BLE adapter of the platform over to the library, so that the
+            // Bluetooth LE part of the reader search can run.
+            if (adapter != null && bluetoothLe != null)
+                CSLibrary.DeviceFinder.Initialize(adapter, bluetoothLe);
+
+            RFIDReaderFinder.OnReaderFound += new EventHandler<RFIDReaderFinderEventArgs>(finder_OnReaderFound);
+            _searchSubscribed = true;
+
             BleMvxApplication.readerName = "";
             BleMvxApplication._reader.DisconnectAsync();
         }
@@ -104,16 +131,16 @@ namespace BLE.Client.ViewModels
                 ScanForDevices();
         }
 
-        private void AddOrUpdateDevice(string Name, string IP, MODEL BTServiceType)
+        private void AddOrUpdateDevice(RFIDReaderInfo reader)
         {
             InvokeOnMainThread(() =>
             {
                 try
                 {
-                    var vm = Devices.FirstOrDefault(d => d.IP == IP);
+                    var vm = Devices.FirstOrDefault(d => d.Reader.Protocol == reader.Protocol && d.IP == (reader.IPAddress ?? reader.DeviceId));
 
                     if (vm == null)
-                        Devices.Add(new DeviceListItemViewModel(Name, IP, BTServiceType));
+                        Devices.Add(new DeviceListItemViewModel(reader));
                 }
                 catch (Exception ex)
                 {
@@ -122,18 +149,22 @@ namespace BLE.Client.ViewModels
             });
         }
 
-        bool firstView = true;
         public override async void ViewAppearing()
         {
             base.ViewAppearing();
 
-            if (!firstView)
-                return;
-
-            firstView = false;
             try
             {
-                TryStartScanning();
+                // The search is stopped when the page disappears, so it is started
+                // again when the page appears and the search is not running.
+                if (!RFIDReaderFinder.IsSearching)
+                {
+                    Devices.Clear();
+
+                    IsRefreshing = true;
+
+                    ScanForDevices();
+                }
             }
             catch (Exception ex)
             {
@@ -149,8 +180,13 @@ namespace BLE.Client.ViewModels
             {
                 base.ViewDisappearing();
 
-                netFinder.Stop();
-                netFinder.OnSearchCompleted -= new EventHandler<DeviceFinderArgs>(netfinder_OnSearchCompleted);
+                if (_searchSubscribed)
+                {
+                    RFIDReaderFinder.OnReaderFound -= new EventHandler<RFIDReaderFinderEventArgs>(finder_OnReaderFound);
+                    _searchSubscribed = false;
+                }
+
+                RFIDReaderFinder.StopSearch();
 
                 RaisePropertyChanged(() => IsRefreshing);
             }
@@ -166,6 +202,8 @@ namespace BLE.Client.ViewModels
             {
                 Devices.Clear();
 
+                IsRefreshing = true;
+
                 ScanForDevices();
             }
         }
@@ -175,11 +213,13 @@ namespace BLE.Client.ViewModels
             try
             {
                 RaisePropertyChanged(() => StopScanCommand);
-                RaisePropertyChanged(() => IsRefreshing);
 
-                netFinder.SearchDevice();
+                // Search every interface, so the readers of every model are found: the
+                // CS463, CS203X and CS468 family over TCP/IP, the CS203XL over TCP/IP
+                // and the CS108, CS463, CS710S and CS203XL over Bluetooth LE.
+                RFIDReaderFinder.SearchDevice();
 
-                var devices = netFinder.Radios;
+                IsRefreshing = false;
             }
             catch (Exception ex)
             {
@@ -187,21 +227,20 @@ namespace BLE.Client.ViewModels
             }
         }
 
-        void netfinder_OnSearchCompleted(object sender, DeviceFinderArgs e)
+        void finder_OnReaderFound(object sender, RFIDReaderFinderEventArgs e)
         {
-            //UpdateInfo(Info_Select);
-            //UpdateUI(e.Found);
+            if (e == null || e.Reader == null)
+                return;
 
-            var DeviceName = e.Found.DeviceName;
-            var IP = e.Found.IPAddress;
+            RFIDReaderInfo reader = e.Reader;
 
             // Remove all control characters (including \r, \n, etc.)
-            if (!string.IsNullOrEmpty(DeviceName))
+            if (!string.IsNullOrEmpty(reader.DeviceName))
             {
-                DeviceName = new string(DeviceName.Where(c => !char.IsControl(c)).ToArray());
+                reader.DeviceName = new string(reader.DeviceName.Where(c => !char.IsControl(c)).ToArray());
             }
 
-            AddOrUpdateDevice(DeviceName, IP, MODEL.CS203XL);
+            AddOrUpdateDevice(reader);
         }
 
         private void CleanupCancellationToken()
@@ -250,35 +289,112 @@ namespace BLE.Client.ViewModels
         {
             try
             {
-                Connect(devices, devices.BTServiceType);
-
-                _ = _navigation.Close(this);
+                if (await Connect(devices))
+                    _ = _navigation.Close(this);
             }
             catch (Exception ex)
             {
-                _userDialogs.Alert(ex.Message, "Disconnect error");
+                _userDialogs.Alert(ex.Message, "Connect error");
             }
 
         }
 
-        private async void Connect(DeviceListItemViewModel _device, MODEL deviceType)
+        /// <summary>
+        /// Connects to the reader that the user picked, with the protocol that the
+        /// search reported.
+        /// </summary>
+        /// <returns>
+        /// <see langword="true"/> when the reader has been connected.
+        /// </returns>
+        private async Task<bool> Connect(DeviceListItemViewModel item)
         {
             //Trace.Message("device name :" + _device.Name);
 
-            BleMvxApplication._deviceinfo = null;
-            BleMvxApplication.readerName = _device.Name;
+            RFIDReaderInfo reader = item.Reader;
 
-            //await BleMvxApplication._reader.ConnectAsync("192.168.25.233", 1525);
-            await BleMvxApplication._reader.ConnectAsync(_device.IP, 1525);
-            BleMvxApplication.connectionName = _device.IP;
+            BleMvxApplication._deviceinfo = null;
+            BleMvxApplication.readerName = item.Name;
+
+            CSLibrary.Debug.WriteLine($"[BLE.Client] connecting to {reader.DeviceName} ({reader.IPAddress ?? reader.DeviceId}) with the protocol {reader.Protocol}");
+
+            // The search is stopped before the reader is connected: a running scan
+            // interferes with the connection of the reader, it restarts the scan of
+            // the Bluetooth LE stack and replaces the device of the search result.
+            RFIDReaderFinder.StopSearch();
+
+            bool connected = false;
+
+            if (reader.Interface == READERINTERFACE.BLUETOOTH)
+            {
+                // The reader was found over Bluetooth LE: the native handle of the
+                // search result is the device of the BLE stack.
+                IDevice device = reader.NativeHandle as IDevice;
+
+                if (device == null)
+                {
+                    _userDialogs.Alert("The Bluetooth LE device of the reader is not available any more.");
+                    return false;
+                }
+
+                BleMvxApplication._deviceinfo = device;
+
+                try
+                {
+                    connected = await BleMvxApplication._reader.ConnectAsync(Adapter, device, reader.Protocol);
+                }
+                catch (Exception ex)
+                {
+                    _userDialogs.Alert(ex.Message, "Connect error");
+                    return false;
+                }
+            }
+            else
+            {
+                // The reader was found over TCP/IP. The protocol selects the
+                // implementation: the legacy engine for the direct Rx000 protocol and
+                // the CSL command set for the Ex10 protocol.
+                try
+                {
+                    connected = await BleMvxApplication._reader.ConnectAsync(reader.IPAddress, reader.Protocol);
+                }
+                catch (Exception ex)
+                {
+                    _userDialogs.Alert(ex.Message, "Connect error");
+                    return false;
+                }
+            }
+
+            if (!connected)
+            {
+                _userDialogs.Alert($"Could not connect to {item.Name} with {reader.Protocol}.");
+
+                // The search is started again, so that the user can pick another
+                // reader.
+                ScanForDevices();
+
+                return false;
+            }
+
+            BleMvxApplication.connectionName = item.IP;
 
             Trace.Message("load config");
 
-            //bool LoadSuccess = await BleMvxApplication.LoadConfig(_device.Name);
-            //BleMvxApplication._config.readerID = _device.Name;
-            //bool LoadSuccess = await BleMvxApplication.LoadConfig(_device.Id.ToString(), BleMvxApplication._reader.rfid.GetAntennaPort());
-            bool LoadSuccess = await BleMvxApplication.LoadConfig(_device.IP, deviceType);
-            BleMvxApplication._config.readerID = _device.IP;
+            // The model of the reader is known once the reader has answered: the
+            // library reads it from the OEM information of the reader. The search
+            // result is the fallback, and the host model of the protocol is the last
+            // resort.
+            MODEL model = BleMvxApplication._reader.rfid.GetModel();
+
+            if (model == MODEL.UNKNOWN)
+                model = reader.Model;
+
+            if (model == MODEL.UNKNOWN)
+                model = RFIDProtocolMap.GetHostModel(reader.Protocol);
+
+            bool LoadSuccess = await BleMvxApplication.LoadConfig(item.IP, model);
+            BleMvxApplication._config.readerID = item.IP;
+
+            return true;
         }
     }
 }

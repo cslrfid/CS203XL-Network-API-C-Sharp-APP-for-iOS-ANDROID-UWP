@@ -44,7 +44,8 @@
                         <StackLayout Orientation="Vertical" VerticalOptions="Start" HorizontalOptions="Center">
                             <Label Text="{Binding Name}" FontSize="Large" TextColor="Gray" LineHeight="0.2"/>
                             <Label Text="{Binding IdString}" TextColor="Gray" FontSize="Small"/>
-                            <Label Text="{Binding Model}" TextColor="Gray" FontSize="Small"/>
+                            <Label Text="{Binding Protocol}" TextColor="Gray" FontSize="Small"/>
+                            <Label Text="{Binding ReaderModel}" TextColor="Gray" FontSize="Small"/>
                         </StackLayout>
 
                         <Label Grid.Column="1"

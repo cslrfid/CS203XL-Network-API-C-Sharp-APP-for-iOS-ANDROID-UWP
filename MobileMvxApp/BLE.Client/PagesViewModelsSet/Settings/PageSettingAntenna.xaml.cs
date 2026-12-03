@@ -18,7 +18,7 @@ namespace BLE.Client.Pages
             InitializeComponent();
 
             // the page only support 4 ports
-            if (BleMvxApplication._reader.rfid.GetAntennaPort() != 2)
+            if (BleMvxApplication._reader.rfid.GetAntennaPort() == 1)
                 return;
 
             if (Device.RuntimePlatform == Device.iOS)

@@ -1,30 +1,79 @@
-# C# CS203XL DotNetStd App
+# C# CSL RFID Reader DotNetStd App
 
-CS203XL Xamarin C# Bluetooth Demo App and SDK 
+CSL RFID Reader Xamarin C# Demo App and SDK
 
 - .NET Standard 2.0 and MvvmCross 7
-- Support implementations on iOS and Android platform
+- Support implementations on iOS, Android and UWP platforms
+- Powered by the `CSLibrary2026` NuGet package
 
-This application provides demonstrations to the programming interface made available on the CS710S handheld reader for configuring, controlling, and accessing the RFID reader.  The development was based on the unified CS710S C# Callback-based API that made available on different CSL readers.  This API is applicable to both iPhone iOS and Android environment.  
+This application provides demonstrations to the programming interface made available on the CSL handheld readers for configuring, controlling, and accessing the RFID reader. The development was based on the unified CSL C# Callback-based API that is made available on the different CSL readers. This API is applicable to the iPhone iOS, Android and Windows UWP environments.
 
-[Product Information](https://www.convergence.com.hk/CS710S/)
+[Product Information](https://www.convergence.com.hk/)
+<br>
+
+## Supported Readers
+
+The app uses the unified reader search of the `CSLibrary2026` library, so it supports **all CSL RFID readers**, not a single model:
+
+| Model | Interface | Notes |
+|-------|-----------|-------|
+| CS203XL | TCP/IP and Bluetooth LE | Network API reader, Ex10 chipset |
+| CS710S | Bluetooth LE | Ex10 chipset |
+| CS108 | Bluetooth LE | Rx000 chipset |
+| CS463 | TCP/IP and Bluetooth LE | Rx000 chipset |
+| CS203X | TCP/IP | Legacy Rx000 protocol over TCP/IP |
+| CS468 / CS468INT / CS468X / CS468XJ | TCP/IP | Legacy Rx000 protocol over TCP/IP |
+
+The reader model is read from the OEM information of the reader after the connection has been established, so the model of a reader is often only known once the app is connected to it. The search result is used as the fallback.
+
+## Network API and Bluetooth LE
+
+Both transports are supported:
+
+- **Network (TCP/IP) readers** are discovered on the LAN and are connected with their IP address.
+- **Bluetooth LE readers** are discovered through `Plugin.BLE` and are connected with the native BLE device handle of the search result.
+
+A reader is connected through its **protocol**, not through its model. The protocol is reported by the search result and selects the implementation:
+
+| Protocol | Interface | Command set | Readers |
+|----------|-----------|-------------|---------|
+| `NET_DIRECTRx000` | TCP/IP | Direct Impinj R1000/R2000 register protocol | CS463, CS203X, CS468 family |
+| `NET_CSLEx10` | TCP/IP | CSL command set on an Ex10 (E710/E910) chipset | CS203XL |
+| `BT_CSLRx000` | Bluetooth LE | CSL command set on an Rx000 chipset | CS108, CS463 |
+| `BT_CSLEx10` | Bluetooth LE | CSL command set on an Ex10 (E710/E910) chipset | CS710S, CS203XL |
+
+The Bluetooth LE stack is handed to the library by the platform heads:
+
+```csharp
+CSLibrary.DeviceFinder.Initialize(adapter, bluetoothLe);
+```
+
+The search itself is done by the library, so the app does not have to know the discovery broadcast of a reader family:
+
+```csharp
+RFIDReaderFinder.SearchDevice();
+RFIDReaderFinder.OnReaderFound += (sender, e) => { /* e.Reader is an RFIDReaderInfo */ };
+RFIDReaderFinder.StopSearch();
+```
+
+> The search is stopped before a reader is connected: a running scan interferes with the connection of the reader, it restarts the scan of the Bluetooth LE stack and replaces the device of the search result.
 <br>
 
 ## Pre-requisite
 
-The build environment consists of tools and the corresponding configurations of the Visual Studio 2022(Windows) or Visual Studio 2019(Mac).  It is expected that the system integrator or the software system programming house will be developing the applications on Visual Studio 2019(Windows) or Visual Studio 2019(Mac).  With this tool, typically he has to write programs on the PC/Mac.  The following are needed to set up the build environment.
+The build environment consists of tools and the corresponding configurations of the Visual Studio 2022 (Windows) or Visual Studio for Mac. It is expected that the system integrator or the software system programming house will be developing the applications on Visual Studio 2022 (Windows) or Visual Studio for Mac. With this tool, typically he has to write programs on the PC/Mac. The following are needed to set up the build environment.
 
 ## Basic configuration on PC
 
 Operating System requirement:
--	Microsoft Windows 10 (English)
+-	Microsoft Windows 10 or Windows 11 (English)
 
 Software package required:
 -	Microsoft Visual Studio 2022
 
-To build demo application successfully, you need to install Microsoft Visual Studio 2019 or above. For more detailed information, please go to [Microsoft webpage](https:/docs.microsoft.com/en-us/visualstudio/welcome-to-visual-studio).
+To build demo application successfully, you need to install Microsoft Visual Studio 2022 or above. For more detailed information, please go to [Microsoft webpage](https:/docs.microsoft.com/en-us/visualstudio/welcome-to-visual-studio).
 <br><br>
-[Visual Studio 2019](https://www.visualstudio.com/zh-hant/vs/whatsnew/)
+[Visual Studio](https://www.visualstudio.com/)
 
 In Visual Studio, you need to use the Visual Studio Installer to add the Xamarin package:<br>
 
@@ -36,41 +85,83 @@ Operating System requirement:
 -	Mac OS 12 (English)
 
 Software package required:
--	Microsoft Visual Studio 2019 for MAC
+-	Microsoft Visual Studio for Mac
 -	Xcode 14
 
-To build demo application successfully, you need to install Visual Studio 2019 or above. For more detailed information, please go to [Xamarin webpage](https://www.xamarin.com/).
+To build demo application successfully, you need to install Visual Studio 2022 or above. For more detailed information, please go to [Xamarin webpage](https://www.xamarin.com/).
 <br><br>
 [Xamarin]https://www.xamarin.com/platform
 <br><br>
 
 ## Project Files
-1. CS710S-C-Sharp-APP-for-iOS-ANDROID.sln for Android and iOS platform (BLE.Clinet Target framework set to .net Standard 2.1)
-2. CS710S-C-Sharp-APP-for-UWP.sln for Windows UWP platform (BLE.Clinet Target framework set to .net Standard 2.0)
+1. `CS203XL-C-Sharp-APP-for-iOS-ANDROID.sln` for Android and iOS platform (`BLE.Client` Target framework set to .NET Standard 2.0)
+2. `CS203XL-C-Sharp-APP-for-UWP.sln` for Windows UWP platform (`BLE.Client` Target framework set to .NET Standard 2.0)
 <br><br>
+
+## Reader Control Library
+
+The reader control is provided by the **CSLibrary2026** library. The library exposes the unified reader search (`RFIDReaderFinder`), the reader description (`RFIDReaderInfo`), the protocol map (`RFIDProtocolMap`) and the `HighLevelInterface` that the app uses for every RFID operation. The Bluetooth LE support of the library is based on `Plugin.BLE`.
+
+How the library is consumed depends on the branch:
+
+| Branch | How CSLibrary2026 is consumed | Reference |
+|--------|-------------------------------|-----------|
+| `develop` | The **local checkout** of the library source | `ProjectReference` |
+| `main` | The **standalone binary from NuGet.org** | `PackageReference` |
+
+### `develop` branch — local library project
+
+The library source is not vendored in this repository. It is referenced from the local checkout at `C:\Projects\GitHub\CSLibrary2026\CSLibrary2026.csproj`:
+
+```xml
+<ProjectReference Include="..\..\Library\CSLibrary2026\CSLibrary2026.csproj"
+                  SetTargetFramework="TargetFramework=netstandard2.0" />
+```
+
+The `SetTargetFramework` attribute is required: the library multi-targets `netstandard2.0;netstandard2.1;net48` (plus `net10.0-*` when the SDK is .NET 10 or newer), and the app must pick the `netstandard2.0` build.
+
+### `main` branch — NuGet package
+
+The `main` branch consumes the published binary package instead:
+
+```xml
+<PackageReference Include="CSLibrary2026" Version="2.0.0-beta.3" />
+```
+
+The package ships the **TCP/IP + Plugin.BLE** flavours only:
+
+```
+lib/netstandard2.0/    lib/netstandard2.1/    lib/net10.0/
+lib/net10.0-android36.0/    lib/net10.0-ios26.0/    lib/net10.0-windows10.0.19041/
+```
+
+Two HALs are deliberately **not** published and are built from source instead: `net48` (the WCL/`btframework` HAL) and `net10.0-windows*` (the WinRT `WinFormsBLE` HAL). Mac Catalyst is not a target.
+
+> The published versions are `0.0.1`, `1.0.0-beta.1` … `1.0.0-beta.13`, `2.0.0-beta.1`, `2.0.0-beta.2` and `2.0.0-beta.3`. See the `nuget/` folder of the library repository for the publishing scripts.
+<br>
 
 ## Windows Installer Build Caveat
 
-When the installer (UWP `.appx` / `.appxupload`) is built on **Windows 11**, the resulting installer may **not run on Windows 10**. If Windows 10 deployment is required, build the installer **on a Windows 10 machine**.
+When the installer (UWP `.appx` / `.appxupload` or Android `.apk`) is built on **Windows 11**, the resulting installer may **not run on Windows 10**. If Windows 10 deployment is required, build the installer **on a Windows 10 machine**.
 
 ## Callback-based API Library
 
-The CS710S Callback-based API Library consists of the following files. 
+The CSL Callback-based API Library consists of the following files. 
 
 |File   | Location of source code |Remarks  |
 |-------|-------------------------|---------|
-|CSLibrary.dll|Inside folder “/CSLibrary/bin/Debug” of the CS710S Demo Code|CSL C# Callback-based API Class Library. Different library files.|
+|CSLibrary.dll|Inside the “/CSLibrary2026/bin/Debug” folder of the demo code|CSL C# Callback-based API Class Library. Different library files.|
 <br>
 
-## CS710S C# API: Theory of Operation
+## CSL C# API: Theory of Operation
 
-The CS710S C# Application Programming Interface (API) provides a programming interface for controlling CS710S integrated reader. The interface is loaded by a mobile application; the application in turn explicitly initializes the interface. The interface supports enumeration of attached RFID radio modules, returning unique identification information for each currently-attached RFID radio modules. An mobile application uses the CS710S C# API to establish a connection and grant the application exclusive control of the corresponding RFID radio module. After an application is granted exclusive control of an RFID radio module, the application can configure the RFID radio module for operation and tag protocol operations can be issued. The CS710S C# API allows an application control of low level functions of the Firmware, including but not limited to: 
+The CSL C# Application Programming Interface (API) provides a programming interface for controlling the CSL integrated readers. The interface is loaded by a mobile application; the application in turn explicitly initializes the interface. The interface supports enumeration of attached RFID radio modules, returning unique identification information for each currently-attached RFID radio modules. A mobile application uses the CSL C# API to establish a connection and grant the application exclusive control of the corresponding RFID radio module. After an application is granted exclusive control of an RFID radio module, the application can configure the RFID radio module for operation and tag protocol operations can be issued. The CSL C# API allows an application control of low level functions of the Firmware, including but not limited to: 
 
 - regulatory configuration of frequencies 
 - antenna output power 
 - air protocol parameters, such as Q value 
 
-Some of these configuration parameters are abstracted by the CS710S and CS108 C# API. The application initiates transactions with ISO 18000-6C tags or tag populations by executing ISO 18000-6C tag-protocol operations. The interface exposes direct access to the following ISO 18000-6C tag-protocol operations: 
+Some of these configuration parameters are abstracted by the CSL C# API. The application initiates transactions with ISO 18000-6C tags or tag populations by executing ISO 18000-6C tag-protocol operations. The interface exposes direct access to the following ISO 18000-6C tag-protocol operations: 
 
 - Inventory 
 - Read 
@@ -91,4 +182,4 @@ The interface provides the application with access to (i.e., read and write) the
 
 ## Callback-based API Classes, Methods and Events
 
-Please refer to the documentation under the folder Library/CSLibrary/Readme.txt and CSLibrary/docs
+Please refer to the documentation under the folder `Library/CSLibrary2026` and the `CSLibrary2024` documentation in `Library/CSLibrary/Readme.txt` and `Library/CSLibrary/docs`

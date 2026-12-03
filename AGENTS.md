@@ -4,23 +4,44 @@ Compact instructions for OpenCode sessions working in this repo.
 
 ## What this repo is
 
-A Xamarin / MvvmCross demo for the **CS203XL RFID reader** using the CSL **Network API (TCP)**. Two solution files, one shared UI/PCL, one underlying CSL library.
+A Xamarin / MvvmCross demo for **all CSL RFID readers** over both the **Network API (TCP/IP)** and **Bluetooth LE**. Two solution files, one shared UI/PCL, one underlying CSL library.
 
 - Solution `CS203XL-C-Sharp-APP-for-iOS-ANDROID.sln` -> Android + iOS targets.
 - Solution `CS203XL-C-Sharp-APP-for-UWP.sln` -> UWP target.
 - Shared UI/ViewModels project: `MobileMvxApp/BLE.Client/BLE.Client.csproj` (`netstandard2.0`, MvvmCross 7.1.2 + Xamarin.Forms).
-- Underlying driver: `Library/CSLibrary/CSLibrary2024-NETStandard-TCP.csproj` (`netstandard2.0`, assembly `CSLibrary2024TCP.NETSTD2`). This is the TCP variant for CS203XL — do **not** swap in `CSLibrary2024-NETStandard.csproj` or `CSLibrary2024-NET4.csproj`, those target different readers/OS.
+- Underlying driver: **CSLibrary2026** (`PackageId` `CSLibrary2026`, `AssemblyName` `CSLibrary2026`, `RootNamespace` `CSLibrary`). It replaces `Library/CSLibrary/CSLibrary2024-NETStandard-TCP.csproj`, which is stale and no longer referenced.
+
+## How CSLibrary2026 is consumed (branch-dependent)
+
+| Branch | How the library is consumed | Reference form |
+|--------|------------------------------|----------------|
+| `develop` | The **local checkout** of the library source at `C:\Projects\GitHub\CSLibrary2026\CSLibrary2026.csproj` | `ProjectReference` |
+| `main` | The **standalone binary from NuGet.org** | `PackageReference` |
+
+- `develop`: `<ProjectReference Include="..\..\Library\CSLibrary2026\CSLibrary2026.csproj" SetTargetFramework="TargetFramework=netstandard2.0" />`. The `SetTargetFramework` attribute is **required** — the library multi-targets `netstandard2.0;netstandard2.1;net48` (plus `net10.0-*` only when the SDK is .NET 10+), and the app must pin `netstandard2.0`.
+- `main`: `<PackageReference Include="CSLibrary2026" Version="2.0.0-beta.3" />` (latest published; published versions run `0.0.1`, `1.0.0-beta.1`…`beta.13`, `2.0.0-beta.1`…`beta.3`).
+- **The `Library/` tree has been deleted from the working tree** (353 tracked files). The library source is no longer vendored here. `BLE.Client.csproj` and both solutions still point at the removed `Library\CSLibrary2026\...` path, so the references must be repointed at the local checkout (or a junction) — the path does not resolve as it stands.
+- **The `main` branch of this repo is not populated yet**: `git ls-tree -r --name-only main` returns only `README.md`. The NuGet layout is the *target* state for `main`, not something currently present.
+- The published package ships **only the TCP/IP + Plugin.BLE flavours**: `lib/netstandard2.0`, `lib/netstandard2.1`, `lib/net10.0`, `lib/net10.0-android36.0`, `lib/net10.0-ios26.0`, `lib/net10.0-windows10.0.19041`. The `net48` (WCL/`btframework`) and `net10.0-windows*` (WinRT/`WinFormsBLE`) HALs are **not published** — they are built from source, because the HALs are mutually exclusive (each defines the same `HighLevelInterface` partial members and the same `CSLibrary.DeviceFinder` API). Mac Catalyst is not a target.
 
 ## Repo layout (high-signal only)
 
-- `Library/CSLibrary/` — CSL RFID reader driver. Several sibling csprojs for different TFMs (NET4, NETStandard, NETStandard20, NETStandard-TCP). Only `CSLibrary2024-NETStandard-TCP.csproj` is referenced by the app.
-- `Library/CSLibrary-work/` and `Library/CSLibrary.Tools-work/` — **working copies**. Don't touch unless explicitly asked; the canonical source is `Library/CSLibrary/`.
-- `Library/CSLibrary.Tools/` — additional helper (HPQueue). Not referenced by this app.
+- `Library/` — **removed from the working tree**. The CSL driver lives in the separate `CSLibrary2026` repository (local checkout at `C:\Projects\GitHub\CSLibrary2026`, remote `https://github.com/cslrfid/CSLibrary2026.git`).
 - `MobileMvxApp/BLE.Client/` — shared PCL: `PagesViewModelsSet/`, `Pages/`, `ViewModels/`, `Helpers/`, `Converters/`, `Extensions/`. `BleMvxFormsApp.xaml(.cs)` is the Xamarin.Forms entry; `BleMvxApplication.cs` is the MvxApplication and holds the global `HighLevelInterface _reader`.
 - `MobileMvxApp/BLE.Client.Droid/` — Android host. `MainActivity.cs`, `MainApplication.cs`, `Setup.cs`. `TargetFrameworkVersion=v13.0`, ABIs `armeabi-v7a;arm64-v8a`.
 - `MobileMvxApp/BLE.Client.iOS/` — iOS host.
 - `MobileMvxApp/BLE.Client.UWP/` — UWP host. `Package.appxmanifest`, `App.xaml(.cs)`, `MainPage.xaml(.cs)`, `Setup.cs`.
 - `APK Release/` — pre-built `CS203XLCSDemo0.0.1-001.apk`.
+
+## Reader discovery and connection
+
+- Discovery is **owned by the library**, not the app. The app calls `RFIDReaderFinder.SearchDevice()` and subscribes to `RFIDReaderFinder.OnReaderFound`; results are `RFIDReaderInfo` (with `.Protocol`, `.Interface`, `.Model`, `.IPAddress`, `.DeviceId`, `.NativeHandle`). There is no per-family broadcast handling in the app anymore.
+- **A reader is connected through its protocol, not through its model.** `READERPROTOCOL`: `NET_DIRECTRx000` (TCP/IP, direct Impinj R1000/R2000 register commands — CS463/CS203X/CS468 family), `NET_CSLEx10` (TCP/IP, CSL command set on Ex10 — CS203XL), `BT_CSLRx000` (BLE, CSL command set on Rx000 — CS108/CS463), `BT_CSLEx10` (BLE, CSL command set on Ex10 — CS710S/CS203XL). `READERINTERFACE`: `NETWORK`, `BLUETOOTH`, plus `USB`/`SERIAL` reserved and not implemented.
+- The platform head must hand the BLE stack to the library before searching: `CSLibrary.DeviceFinder.Initialize(adapter, bluetoothLe)` — see `DeviceListViewModel` ctor and the per-platform `Setup.cs`.
+- Connection branches on `reader.Interface == READERINTERFACE.BLUETOOTH` (connect with `Adapter` + the `IDevice` from `reader.NativeHandle`) vs. TCP/IP (connect with `reader.IPAddress` + `reader.Protocol`).
+- **Stop the search before connecting.** A running scan restarts the BLE stack scan and replaces the device of the search result, breaking the connection. `RFIDReaderFinder.StopSearch()` is called for this reason.
+- The reader model is only reliable **after** connecting: the library reads it from the reader's OEM info. Fallback order in `DeviceListViewModel.Connect` is `_reader.rfid.GetModel()` -> `reader.Model` -> `RFIDProtocolMap.GetHostModel(reader.Protocol)`.
+- `DeviceListItemViewModel` exposes `Protocol`, `ReaderModel` and `ReaderInterface`; `DeviceListPage.xaml` binds them. The old `Model`/`BTServiceType`/`Rssi` (int) members are gone — `Rssi` is now a string and is empty for TCP/IP readers.
 
 ## Conventions specific to this codebase
 
@@ -37,15 +58,22 @@ A Xamarin / MvvmCross demo for the **CS203XL RFID reader** using the CSL **Netwo
 
 ## Build / runtime gotchas
 
-- `BLE.Client` is referenced as `netstandard2.0` from both solutions. The README claims `netstandard2.1` for the iOS+Android sln — it is **stale**. Trust the csproj.
-- The repo's `README.md` is a copy from the CS710S/BLE variant and still describes CS710S + Bluetooth. Do **not** follow it for reader model, transport, or API surface; the active project is **CS203XL over TCP**. Use `Library/CSLibrary/Readme.md.md` for the supported-reader matrix, but only the TCP row applies here.
+- `BLE.Client` is referenced as `netstandard2.0` from both solutions. The old README claimed `netstandard2.1` for the iOS+Android sln — it has been corrected. Trust the csproj.
+- **`Library/` no longer exists in this repo.** The whole tree was deleted from the working tree; the CSL driver is now a separate repository consumed as a `ProjectReference` (on `develop`) or a `PackageReference` (on `main`). Don't recreate `Library/CSLibrary/` or `Library/CSLibrary2026/` — and don't "fix" the stale `..\..\Library\CSLibrary2026\CSLibrary2026.csproj` path by pointing it back at a vendored copy. Repoint it at the local checkout.
+- The library multi-targets `netstandard2.0;netstandard2.1;net48` plus `net10.0-*` **only when the SDK is .NET 10 or newer**. Visual Studio 2022 resolves to the .NET 9 SDK and cannot evaluate `net10.0-*` (NU1012 / NETSDK1045), so building the library from VS2022 only produces the netstandard/net48 outputs. Use `dotnet build` on .NET 10+ for the net10 targets.
+- `Plugin.BLE` was bumped `2.1.3` -> `3.0.0` and **`MvvmCross.Plugin.BLE` was removed** from every project. Reason: the plugin targets MvvmCross 8, this app is on MvvmCross 7.1.2, and UWP has no binding redirects. The Plugin.BLE 3.x services are now registered by hand in each platform `Setup.cs` (`CrossBluetoothLE.Current` and `.Adapter`). If you add a platform head, register both.
+- UWP needed `Microsoft.Toolkit.Uwp` / `Microsoft.Toolkit.Uwp.Connectivity` bumped `6.1.1` -> `7.1.3`, because Plugin.BLE 3.0.0 binds to `Microsoft.Toolkit.Uwp.Connectivity` `7.1.0.0` and the older assemblies throw `FileLoadException` ("manifest definition does not match") when the BLE watcher initialises. Don't downgrade the Toolkit packages.
+- The Android csproj overrides `LatestSupportedJavaVersion` to `21.0.99`. Xamarin.Android in VS2022 rejects JDK > 17 with XA0030, but the .NET Android workload ships JDK 21 and the toolchain works with it. Leave the override in place; it must stay *before* the `Xamarin.Android.Common.props` import.
 - Windows installer caveat (also documented in `README.md`): an installer (UWP `.appx`/`.appxupload`, Android `.apk`) **built on Windows 11 may not run on Windows 10**. If Windows 10 deployment is required, build the installer on a Windows 10 machine.
 - iOS builds require a Mac with Visual Studio for Mac / Xcode; iOS configurations in the sln use iPhone/iPhoneSimulator/x86/x64/ARM platforms — pick the right one before building.
 
 ## Things an agent is likely to miss
 
-- The CSLibrary csproj named `CSLibrary2024-NETStandard-TCP.csproj` still pulls `Plugin.BLE` + `MvvmCross.Plugin.BLE`. That is intentional HAL support; do not "clean up" those refs as unused — they back the polymorphic reader interface even though the CS203XL transport is TCP.
+- The **authoritative reader/protocol documentation now lives in the library repo**, not in this one: `C:\Projects\GitHub\CSLibrary2026\README.md` ("Supported Readers", "Build flavours") and `C:\Projects\GitHub\CSLibrary2026\AGENTS.md` ("Build & distribution matrix"). The library's own README carries a cross-reference note: *"Keep this matrix in sync with the `## Build & distribution matrix` section in `AGENTS.md`"* — the two must stay consistent with each other.
+- The old `CSLibrary.NetFinder.CS203XL.NetFinder` (search one family over TCP) is gone, replaced by the library's unified `RFIDReaderFinder`. Don't reintroduce per-family discovery in the app. For reference, the legacy-branch readers answer the discovery broadcast on **UDP 3040** and the CS203XL on **UDP 3050**; the unified search drives both.
+- `DeviceListViewModel.Connect` now returns `Task<bool>` and only navigates away on success. The old `Connect(devices, MODEL)` signature and the silent `catch { _userDialogs.Alert(... "Disconnect error") }` are gone — a failed connect now alerts "Connect error" and restarts the search.
+- `DeviceListViewModel` re-subscribes to `RFIDReaderFinder.OnReaderFound` in `ViewAppearing` and unsubscribes in `ViewDisappearing`; the old `firstView` latch is gone. Keep the subscribe/unsubscribe pairing or the app leaks the handler.
 - `BLE.Client.csproj` has explicit `<Compile Remove>` for several `ViewModels` files (`ServiceListViewModel`, `CharacteristicDetailViewModel`, `CharacteristicListViewModel`, `DescriptorDetailViewModel`, `DescriptorListViewModel`). These are intentionally excluded — do not un-exclude.
-- `CSLibrary2024-NETStandard-TCP.csproj` sets `<Version>3.0.4</Version>`. Don't bump casually; the version is referenced by consumers.
 - The Android csproj uses the old MSBuild XML format (`<Project DefaultTargets="Build" ToolsVersion="4.0" xmlns="...">`), not the SDK style. Do not "modernize" the format.
 - `BLE.Client.iOS` lacks `<Compile>` removal entries, so adding files there is straightforward — but the iOS host project must still be built on macOS.
+- `PageSettingAntenna.xaml.cs` skips the 4-port page when `GetAntennaPort() == 1`. The condition was flipped from `!= 2`; don't "restore" the old comparison.

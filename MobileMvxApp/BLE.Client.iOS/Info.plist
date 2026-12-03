@@ -36,6 +36,8 @@
 	<string>Get tag location to server</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>RFID Reader will send TAGs data, control command from/to iphone via Bluetooth</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>The app searches for the RFID readers of the local network and talks to them.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>$(PRODUCT_NAME) user your calendar.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
