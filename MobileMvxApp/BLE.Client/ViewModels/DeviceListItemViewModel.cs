@@ -1,10 +1,10 @@
 ﻿using CSLibrary.NetFinder;
+using CSLibrary.Tools;
 using MvvmCross.ViewModels;
 using Plugin.BLE.Abstractions;
 using Plugin.BLE.Abstractions.Contracts;
 using System;
 using System.Collections.Generic;
-using static CSLibrary.RFIDDEVICE;
 
 namespace BLE.Client.ViewModels
 {
@@ -24,21 +24,16 @@ namespace BLE.Client.ViewModels
         public string IdString => IP;
 
         /// <summary>
-        /// The protocol of the reader. The protocol decides how the reader is
-        /// connected, so it is the value that the connect method takes.
-        /// </summary>
-        public string Protocol => Reader.Protocol.ToString();
-
-        /// <summary>
-        /// The model of the reader, when the search was able to determine it.
+        /// The type of the reader: the CSL reader model number when the protocol
+        /// of the reader identifies a single reader model, the reader models that
+        /// can speak the protocol when the protocol is shared, and the command set
+        /// family of the protocol when no reader model is known.
         /// </summary>
         /// <remarks>
-        /// The Bluetooth Low Energy service UUID that identifies the Rx000 chipset is
-        /// shared by the CS108 and the CS463, and the readers that answer over
-        /// TCP/IP do not report their model at all, so the model of many readers is
-        /// only known after the connection has been established.
+        /// The library resolves the type, so every application of the reader family
+        /// names a reader the same way.
         /// </remarks>
-        public string ReaderModel => Reader.Model != MODEL.UNKNOWN ? Reader.Model.ToString() : "unknown";
+        public string ReaderType => RFIDReaderTypeMap.GetReaderType(Reader.Protocol);
 
         /// <summary>
         /// The interface the reader has been found on.

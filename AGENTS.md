@@ -41,7 +41,8 @@ A Xamarin / MvvmCross demo for **all CSL RFID readers** over both the **Network 
 - Connection branches on `reader.Interface == READERINTERFACE.BLUETOOTH` (connect with `Adapter` + the `IDevice` from `reader.NativeHandle`) vs. TCP/IP (connect with `reader.IPAddress` + `reader.Protocol`).
 - **Stop the search before connecting.** A running scan restarts the BLE stack scan and replaces the device of the search result, breaking the connection. `RFIDReaderFinder.StopSearch()` is called for this reason.
 - The reader model is only reliable **after** connecting: the library reads it from the reader's OEM info. Fallback order in `DeviceListViewModel.Connect` is `_reader.rfid.GetModel()` -> `reader.Model` -> `RFIDProtocolMap.GetHostModel(reader.Protocol)`.
-- `DeviceListItemViewModel` exposes `Protocol`, `ReaderModel` and `ReaderInterface`; `DeviceListPage.xaml` binds them. The old `Model`/`BTServiceType`/`Rssi` (int) members are gone — `Rssi` is now a string and is empty for TCP/IP readers.
+- `DeviceListItemViewModel` exposes `ReaderType` and `ReaderInterface`; `DeviceListPage.xaml` binds them. The old `Model`/`BTServiceType`/`Rssi` (int) members are gone — `Rssi` is now a string and is empty for TCP/IP readers.
+- **The reader type shown in the device list is resolved by the library**, not by the app: `CSLibrary.Tools.RFIDReaderTypeMap.GetReaderType(reader.Protocol)` returns the CSL reader model number (`CS203XL`, `CS710S`, `CS108`, `CS463`), the candidate models separated by `" / "` when the protocol is shared (`CS108 / CS463`), and the command set family (`CSLEx10`, `CSLRx000`, `DIRECTRx000`) when no model is known. The library owns the mapping so that every UI app names a reader the same way — do not map the protocol in the app.
 
 ## Conventions specific to this codebase
 

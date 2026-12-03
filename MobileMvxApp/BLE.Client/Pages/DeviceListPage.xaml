@@ -44,8 +44,7 @@
                         <StackLayout Orientation="Vertical" VerticalOptions="Start" HorizontalOptions="Center">
                             <Label Text="{Binding Name}" FontSize="Large" TextColor="Gray" LineHeight="0.2"/>
                             <Label Text="{Binding IdString}" TextColor="Gray" FontSize="Small"/>
-                            <Label Text="{Binding Protocol}" TextColor="Gray" FontSize="Small"/>
-                            <Label Text="{Binding ReaderModel}" TextColor="Gray" FontSize="Small"/>
+                            <Label Text="{Binding ReaderType}" TextColor="Gray" FontSize="Small"/>
                         </StackLayout>
 
                         <Label Grid.Column="1"
@@ -59,7 +58,7 @@
 
     </views:MvxTabbedPage.Resources>
     <views:MvxTabbedPage.Children>
-        <views:MvxContentPage Title="Scan for devices">
+        <views:MvxContentPage Title="CSL RFID Reader Seaching...">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"></RowDefinition>
