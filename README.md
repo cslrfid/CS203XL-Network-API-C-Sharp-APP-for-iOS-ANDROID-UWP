@@ -144,6 +144,50 @@ Two HALs are deliberately **not** published and are built from source instead: `
 
 When the installer (UWP `.appx` / `.appxupload` or Android `.apk`) is built on **Windows 11**, the resulting installer may **not run on Windows 10**. If Windows 10 deployment is required, build the installer **on a Windows 10 machine**.
 
+## UWP Installation on PCs Without Visual Studio
+
+The UWP `.msixbundle` produced by this project is **not dependency-complete on its own**. The inner MSIX declares `PackageDependency` entries on Microsoft framework packages:
+
+|Release bundle declares|Signature kind|On the Microsoft Store?|
+|---|---|---|
+|`Microsoft.NET.Native.Framework.2.2`|Store|Yes|
+|`Microsoft.NET.Native.Runtime.2.2`|Store|Yes|
+|`Microsoft.VCLibs.140.00`|Store|Yes|
+|`Microsoft.UI.Xaml.2.4`|Store|Yes|
+
+|Debug bundle declares|Signature kind|On the Microsoft Store?|
+|---|---|---|
+|`Microsoft.NET.CoreRuntime.2.2`|**Developer**|**No**|
+|`Microsoft.NET.CoreFramework.Debug.2.2`|**Developer**|**No**|
+|`Microsoft.VCLibs.140.00.Debug`|**Developer**|**No**|
+|`Microsoft.UI.Xaml.2.4`|Store|Yes|
+
+A PC with Visual Studio installed already has all of these registered, so the bundle installs there with no further action. On a machine **without** Visual Studio the packages are missing and Windows must fetch them from the Microsoft Store at install time — a step that fails on locked-down, offline, or policy-restricted machines, and that can **never** succeed for the Developer-signed packages a Debug bundle needs. The install then aborts with:
+
+> App installer failed to install package dependencies
+
+This is why the same bundle installs on some PCs and fails on others. Do not rely on Store auto-acquisition: install the framework packages explicitly instead. Never distribute the **Debug** bundle to end users.
+
+> **Note:** incremental MSBuild builds of the UWP project can leave stale framework dependency entries in the regenerated manifest. Before shipping a bundle, delete `MobileMvxApp/BLE.Client.UWP/obj/x64/Release`, `bin/x64/Release` and the `AppPackages/BLE.Client.UWP_2.0.0.0_x64_Test` folder, then do a clean Restore + Build, and confirm the dependency list by extracting the inner MSIX from the bundle and reading its `AppxManifest.xml`.
+
+### Fix: install the dependencies first
+
+Visual Studio already generates the required Microsoft-signed `.appx` files in the `Dependencies` folder next to the bundle. They are copied by `Install-CS203XLReaderApp.ps1`, which installs them before the bundle:
+
+```powershell
+# From the UWP project folder, stage a complete deployment folder:
+powershell -ExecutionPolicy Bypass -File .\Install-CS203XLReaderApp.ps1 -Stage
+
+# Copy the staged folder (WindowsInstaller\<bundle name>\) to the target PC, then on that PC run:
+Install-CS203XLReaderApp.cmd
+```
+
+The staged folder contains the `.msixbundle`, the signing certificate (`.cer`), the `Dependencies` folder and the installer script. A `.cmd` wrapper is provided because the default PowerShell execution policy on many machines blocks running `.ps1` files directly.
+
+Requirements on the target PC: **Developer Mode** enabled (or a trusted signing certificate) and, in most cases, **administrator rights** to register framework packages.
+
+> 🧠 **From Hindsight memory (Conventions and patterns)** — the project's rule is to put operationally important, non-obvious host constraints directly in `README.md` so every contributor sees them rather than rediscovering them at deployment time; the existing "Windows Installer Build Caveat" section is the model for this.
+
 ## Callback-based API Library
 
 The CSL Callback-based API Library consists of the following files. 
