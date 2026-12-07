@@ -377,22 +377,25 @@ namespace BLE.Client.ViewModels
 
             BleMvxApplication.connectionName = item.IP;
 
-            Trace.Message("load config");
+            /* move LoadConfig in MainViewModel
+                        Trace.Message("load config");
 
-            // The model of the reader is known once the reader has answered: the
-            // library reads it from the OEM information of the reader. The search
-            // result is the fallback, and the host model of the protocol is the last
-            // resort.
-            MODEL model = BleMvxApplication._reader.rfid.GetModel();
+                        // The model of the reader is known once the reader has answered: the
+                        // library reads it from the OEM information of the reader. The search
+                        // result is the fallback, and the host model of the protocol is the last
+                        // resort.
+                        MODEL model = BleMvxApplication._reader.rfid.GetModel();
 
-            if (model == MODEL.UNKNOWN)
-                model = reader.Model;
+                        if (model == MODEL.UNKNOWN)
+                            model = reader.Model;
 
-            if (model == MODEL.UNKNOWN)
-                model = RFIDProtocolMap.GetHostModel(reader.Protocol);
+                        if (model == MODEL.UNKNOWN)
+                            model = RFIDProtocolMap.GetHostModel(reader.Protocol);
 
-            bool LoadSuccess = await BleMvxApplication.LoadConfig(item.IP, model);
-            BleMvxApplication._config.readerID = item.IP;
+                        bool LoadSuccess = await BleMvxApplication.LoadConfig(item.IP, model);
+            */
+
+            BleMvxApplication.connectionName = item.IP;
 
             return true;
         }

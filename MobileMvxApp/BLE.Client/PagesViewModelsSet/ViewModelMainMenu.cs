@@ -1,26 +1,23 @@
-﻿using System;
-using System.Collections.Generic;
-using Acr.UserDialogs;
-using MvvmCross;
-using Plugin.BLE.Abstractions.Contracts;
-
-using System.ComponentModel;
-using System.Windows.Input;
-using Xamarin.Forms;
-
+﻿using Acr.UserDialogs;
 using BLE.Client.Extensions;
-
-using Plugin.BLE.Abstractions;
-using Plugin.Settings.Abstractions;
-using MvvmCross.ViewModels;
-using MvvmCross.Navigation;
 using BLE.Client.Pages;
 using BLE.Client.ViewModels;
-
-using static CSLibrary.RFIDDEVICE;
-using static CSLibrary.FrequencyBand;
-using Xamarin.Essentials;
+using CSLibrary.NetFinder;
+using MvvmCross;
+using MvvmCross.Navigation;
+using MvvmCross.ViewModels;
+using Plugin.BLE.Abstractions;
+using Plugin.BLE.Abstractions.Contracts;
+using Plugin.Settings.Abstractions;
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading.Tasks;
+using System.Windows.Input;
+using Xamarin.Essentials;
+using Xamarin.Forms;
+using static CSLibrary.FrequencyBand;
+using static CSLibrary.RFIDDEVICE;
 
 namespace BLE.Client.ViewModels
 {
@@ -163,10 +160,14 @@ namespace BLE.Client.ViewModels
             BleMvxApplication._reader.DisconnectAsync();
         }
 
-        void StateChangedEvent(object sender, CSLibrary.Events.OnStateChangedEventArgs e)
+        private async void StateChangedEvent(object sender, CSLibrary.Events.OnStateChangedEventArgs e)
         {
             if (e.state == CSLibrary.Constants.RFState.INITIALIZATION_COMPLETE)
             {
+                Trace.Message("load config");
+
+                bool LoadSuccess = await BleMvxApplication.LoadConfig(BleMvxApplication._reader.rfid.GetPCBAssemblyCode(), BleMvxApplication._reader.rfid.GetModel());
+
                 //Trace.Message("load config");
                 {
                     //_ = BleMvxApplication.LoadConfig(BleMvxApplication._deviceinfo.Id.ToString(), BleMvxApplication._reader.rfid.GetModel(), (int)BleMvxApplication._reader.rfid.GetCountry());

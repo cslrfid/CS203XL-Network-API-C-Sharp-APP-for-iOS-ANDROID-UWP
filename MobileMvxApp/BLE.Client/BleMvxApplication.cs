@@ -133,17 +133,26 @@ namespace BLE.Client
             RFID_AntennaEnable = new bool[port];
             RFID_Antenna_Power = new uint[port];
             RFID_Antenna_Dwell = new uint[port];
+
             for (uint cnt = 0; cnt < port; cnt++)
             {
                 RFID_Antenna_Power[cnt] = 300;
+                int defaultport = 0;
 
-                if (cnt == 1)
+                switch (model)
+                {
+                    case MODEL.CS203XL:
+                        defaultport = 1;
+                        break;
+                    case MODEL.CS203X:
+                        defaultport = 3;
+                        break;
+                }
+
+                if (cnt == defaultport)
                 {
                     RFID_AntennaEnable[cnt] = true;
-                    //if (port == 1)
-                    //    RFID_Antenna_Dwell[0] = 0;
-                    //else
-                        RFID_Antenna_Dwell[cnt] = 2000;
+                    RFID_Antenna_Dwell[cnt] = 2000;
                 }
                 else
                 {

@@ -41,7 +41,7 @@
                             </DataTrigger>
                         </Grid.Triggers>
 
-                        <StackLayout Orientation="Vertical" VerticalOptions="Start" HorizontalOptions="Center">
+                        <StackLayout Orientation="Vertical" VerticalOptions="Start">
                             <Label Text="{Binding Name}" FontSize="Large" TextColor="Gray" LineHeight="0.2"/>
                             <Label Text="{Binding IdString}" TextColor="Gray" FontSize="Small"/>
                             <Label Text="{Binding ReaderType}" TextColor="Gray" FontSize="Small"/>
