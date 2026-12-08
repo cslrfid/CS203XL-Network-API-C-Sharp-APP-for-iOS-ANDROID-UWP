@@ -7,8 +7,13 @@
                       Title="RFID Inventory">
 
 
-    <StackLayout>
-        <ListView x:Name="liewViewTagData" ItemsSource="{Binding TagInfoList}" ItemSelected="OnItemSelected" RowHeight="{Binding ListViewRowHeight}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ListView Grid.Row="0" x:Name="liewViewTagData" ItemsSource="{Binding TagInfoList}" ItemSelected="OnItemSelected" RowHeight="{Binding ListViewRowHeight}">
 
             <ListView.Header>
                 <StackLayout Padding="10,5,0,5" BackgroundColor="#cccccc">
@@ -51,7 +56,7 @@
 
         </ListView>
 
-        <StackLayout Orientation="Vertical" >
+        <StackLayout Grid.Row="1" Orientation="Vertical" >
 
             <Button Text= "{Binding startInventoryButtonText}" Font="Large" Command="{Binding OnStartInventoryButtonCommand}" />
             <Label Text="{Binding AntennaDetectedMessage}" Font="Small" TextColor="red" HorizontalOptions="CenterAndExpand" VerticalOptions="Center" />
@@ -90,5 +95,5 @@
 
         </StackLayout>
 
-    </StackLayout>
+    </Grid>
 </views:MvxContentPage>
