@@ -288,6 +288,7 @@
 
         <Label Text ="{Binding labelVoltage}"
                TextColor="{Binding labelVoltageTextColor}"
+               IsVisible="{Binding labelVoltageVisible}"
                RelativeLayout.XConstraint="{ConstraintExpression Type=RelativeToParent, Property=Width, Factor=0.0, Constant=2}"
                RelativeLayout.YConstraint ="{ConstraintExpression Type=RelativeToParent, Property=Height, Factor=0.96, Constant=2}"
                RelativeLayout.HeightConstraint="{ConstraintExpression Type = RelativeToParent, Property=Height, Factor=0.04, Constant=-4}" 

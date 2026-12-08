@@ -28,6 +28,7 @@ namespace BLE.Client.ViewModels
 
         public string connectedButton { get; set; }
         public string labelVoltage { get; set; }
+        public bool labelVoltageVisible { get; set; } = true;
         public string labelVoltageTextColor { get { return BleMvxApplication._batteryLow ? "Red" : "Black"; } }
         public string connectedButtonTextColor { get; set; } = "Black";
         public string labelAppVersion { get; set; }
@@ -106,6 +107,8 @@ namespace BLE.Client.ViewModels
 
             base.ViewAppearing();
 
+            //CheckReaderModel();
+
             BleMvxApplication._inventoryEntryPoint = 0;
 
             SetEvent(true);
@@ -164,6 +167,8 @@ namespace BLE.Client.ViewModels
         {
             if (e.state == CSLibrary.Constants.RFState.INITIALIZATION_COMPLETE)
             {
+                //CheckReaderModel();
+
                 Trace.Message("load config");
 
                 bool LoadSuccess = await BleMvxApplication.LoadConfig(BleMvxApplication._reader.rfid.GetPCBAssemblyCode(), BleMvxApplication._reader.rfid.GetModel());
@@ -543,5 +548,26 @@ namespace BLE.Client.ViewModels
             CheckConnection();
         }
 
+        /*
+        void CheckReaderModel()
+        {
+            try
+            {
+                MODEL model = BleMvxApplication._reader.rfid.GetModel();
+                if (model == MODEL.CS108 || model == MODEL.CS710S)
+                {
+                    labelVoltageVisible = true;
+                }
+                else
+                {
+                    labelVoltageVisible = false;
+                }
+                RaisePropertyChanged(() => labelVoltageVisible);
+            }
+            catch (Exception ex)
+            {
+            }
+        }
+        */
     }
 }
