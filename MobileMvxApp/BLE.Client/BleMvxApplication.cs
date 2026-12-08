@@ -36,6 +36,7 @@ namespace BLE.Client
         }
 
         public string readerID = ""; // device GUID
+        public string configFileName = ""; // device GUID
         public MODEL readerModel = MODEL.UNKNOWN;
         public int country = 0;
 
@@ -379,6 +380,7 @@ namespace BLE.Client
                 else
                 {
                     _config = new CONFIG(model);
+                    _config.configFileName = readerID;
                 }
             }
             catch (Exception ex)
@@ -394,7 +396,8 @@ namespace BLE.Client
             {
                 IFolder rootFolder = FileSystem.Current.LocalStorage;
                 IFolder sourceFolder = await FileSystem.Current.LocalStorage.CreateFolderAsync("CSLReader", CreationCollisionOption.OpenIfExists);
-                IFile sourceFile = await sourceFolder.CreateFileAsync(_config.readerID + ".cfg", CreationCollisionOption.ReplaceExisting);
+                //IFile sourceFile = await sourceFolder.CreateFileAsync(_config.readerID + ".cfg", CreationCollisionOption.ReplaceExisting);
+                IFile sourceFile = await sourceFolder.CreateFileAsync(_config.configFileName + ".cfg", CreationCollisionOption.ReplaceExisting);
 
                 string contentJSON = JsonConvert.SerializeObject(_config);
                 await sourceFile.WriteAllTextAsync(contentJSON);
